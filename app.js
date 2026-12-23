@@ -51,6 +51,7 @@ async function notify(title,body){
   if(!p||p.display!=="granted"){const q=await ok(()=>LN.requestPermissions());if(!q||q.display!=="granted")return}
   ok(()=>LN.schedule({notifications:[{id:nid++,title,body,schedule:{at:new Date(Date.now()+300)}}]}));
 }
+window.fsNotify=notify;
 function watch(){
   const cn=$("conn");
   if(cn){let last=cn.textContent;new MutationObserver(()=>{const t=cn.textContent;if(t!==last){if(!/لا أحد/.test(t)&&/لا أحد/.test(last))notify("اتصل محضّر","اتصل جهاز محضّر بشاشة المدير");last=t}}).observe(cn,{childList:true,characterData:true,subtree:true})}
