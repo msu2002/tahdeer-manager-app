@@ -1,0 +1,91 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Prepare app
+        run: |
+          mkdir -p app/www && cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@7 @capacitor/android@7 @capacitor/app@7 @capacitor/share@7 @capacitor/filesystem@7 @capacitor/local-notifications@7 @capacitor/status-bar@7 @capacitor/splash-screen@7 @capgo/capacitor-native-biometric@7
+          npm i -D @capacitor/cli@7 @capacitor/assets
+          curl -fsSL "https://msu2001.com/attendance/" -o www/index.html
+          grep -q fs_att_pw www/index.html
+          cp ../app.js www/app.js
+          python3 - <<'PY'
+          p='www/index.html'; s=open(p,encoding='utf8').read()
+          s=s.replace('</body>','<script src="app.js"></script></body>',1)
+          open(p,'w',encoding='utf8').write(s)
+          PY
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.msu2001.attendance","appName":"تحضير الطلاب","webDir":"www","android":{"allowMixedContent":false},"plugins":{"SplashScreen":{"launchShowDuration":900,"backgroundColor":"#0b2a1c"},"StatusBar":{"backgroundColor":"#0b2a1c","style":"DARK","overlaysWebView":false}}}
+          JSON
+          npx cap add android
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'; s=open(p,encoding='utf8').read()
+          for perm in ('POST_NOTIFICATIONS','USE_BIOMETRIC'):
+              if perm not in s:
+                  s=s.replace('</manifest>','    <uses-permission android:name="android.permission.'+perm+'" />\n</manifest>')
+          open(p,'w',encoding='utf8').write(s)
+          PY
+      - name: Make icons
+        run: |
+          pip install pillow
+          cd app
+          cat > icons.py <<'PY'
+          from PIL import Image,ImageDraw
+          import os
+          os.makedirs('assets',exist_ok=True)
+          def grad(w,h,c1,c2):
+              im=Image.new('RGB',(w,h));px=im.load()
+              for y in range(h):
+                  for x in range(w):
+                      t=(x+y)/(w+h);px[x,y]=tuple(int(c1[i]+(c2[i]-c1[i])*t) for i in range(3))
+              return im
+          def check(d,cx,cy,s,col):
+              pts=[(cx-0.30*s,cy+0.02*s),(cx-0.10*s,cy+0.24*s),(cx+0.34*s,cy-0.24*s)]
+              d.line(pts,fill=col,width=int(0.12*s),joint='curve')
+              for p in (pts[0],pts[2]):d.ellipse((p[0]-0.06*s,p[1]-0.06*s,p[0]+0.06*s,p[1]+0.06*s),fill=col)
+          S=1024
+          bg=grad(S,S,(11,42,28),(6,19,12));bg.save('assets/icon-background.png')
+          fg=Image.new('RGBA',(S,S),(0,0,0,0));d=ImageDraw.Draw(fg)
+          r=int(S*0.22);box=(int(S*.27),int(S*.27),int(S*.73),int(S*.73))
+          tile=grad(box[2]-box[0],box[3]-box[1],(232,199,122),(61,220,151)).convert('RGBA')
+          m=Image.new('L',tile.size,0);ImageDraw.Draw(m).rounded_rectangle((0,0,tile.size[0],tile.size[1]),radius=int(S*.11),fill=255)
+          fg.paste(tile,box[:2],m);check(d,S/2,S/2,S*.46,(11,42,28));fg.save('assets/icon-foreground.png')
+          ic=bg.convert('RGBA');ic.alpha_composite(fg);ic.save('assets/icon-only.png')
+          W=2732;sp=grad(W,W,(11,42,28),(6,19,12)).convert('RGBA');L=Image.open('assets/icon-foreground.png').resize((760,760));sp.alpha_composite(L,((W-760)//2,(W-760)//2));sp.save('assets/splash.png');sp.save('assets/splash-dark.png')
+          PY
+          python3 icons.py
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0b2a1c' --splashBackgroundColor '#0b2a1c'
+      - name: Build APK
+        run: |
+          mkdir -p ~/.android
+          echo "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" | base64 -d > ~/.android/debug.keystore
+          cd app
+          npx cap sync android
+          cd android
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" app/build.gradle
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk tahdeer-almudeer.apk
+          gh release create "v${{ github.run_number }}" tahdeer-almudeer.apk --title "تطبيق المدير v${{ github.run_number }}" --notes "ملف التثبيت (APK) لأندرويد"
