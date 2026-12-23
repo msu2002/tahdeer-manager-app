@@ -29,7 +29,7 @@ jobs:
           cp ../app.js www/app.js
           python3 - <<'PY'
           p='www/index.html'; s=open(p,encoding='utf8').read()
-          s=s.replace('</body>','<script src="app.js"></script></body>',1)
+          s=s.replace('</body>','<script>window.APP_VER=${{ github.run_number }}</script><script src="app.js"></script></body>',1)
           open(p,'w',encoding='utf8').write(s)
           PY
           cat > capacitor.config.json <<'JSON'
