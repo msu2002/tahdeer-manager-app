@@ -65,8 +65,22 @@ ok(()=>{const A=P("App");A&&A.addListener("backButton",()=>{
   const g=$("pwGate");if(g&&g.style.display!=="none"&&g.style.display!==""){g.style.display="none";return}
   A.minimizeApp&&A.minimizeApp()})});
 
+/* التحقق من وجود تحديث للتطبيق */
+const REL="https://api.github.com/repos/msu2002/tahdeer-manager-app/releases/latest",APK="https://github.com/msu2002/tahdeer-manager-app/releases/latest/download/tahdeer-almudeer.apk";
+async function checkUpdate(){
+  const cur=parseInt(window.APP_VER,10);if(!cur||$("updBar"))return;
+  const r=await ok(async()=>{const x=await fetch(REL,{cache:"no-store"});return x.ok?x.json():null});
+  const v=r&&parseInt(String(r.tag_name||"").replace(/\D/g,""),10);
+  if(!v||v<=cur)return;
+  const b=document.createElement("div");b.id="updBar";
+  b.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#E8C87A;color:#08130B;padding:max(12px,env(safe-area-inset-top)) 14px 12px;font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px;box-shadow:0 4px 20px rgba(0,0,0,.5)";
+  b.innerHTML='<span>🔔 يوجد تحديث جديد للتطبيق</span><span style="display:flex;gap:8px;align-items:center"><a id="updGo" href="'+APK+'" style="background:#08130B;color:#E8C87A;padding:8px 12px;border-radius:8px;text-decoration:none">تحديث الآن</a><button id="updX" style="background:none;border:0;font-size:20px;color:#08130B">✕</button></span>';
+  document.body.appendChild(b);$("updX").onclick=()=>b.remove();
+  if(LSg("fs_app_updnote")!==String(v)){LSs("fs_app_updnote",String(v));notify("تحديث جديد","يوجد إصدار جديد من تطبيق المدير — افتح التطبيق واضغط تحديث")}
+}
+
 /* فتح شاشة المدير مباشرة */
 function boot(){wrapAuth();watch();setTimeout(()=>{const b=$("goDash");if(b&&!$("home").classList.contains("hide"))b.click()},350);
-  ok(()=>{const S=P("SplashScreen");S&&S.hide&&S.hide()})}
+  ok(()=>{const S=P("SplashScreen");S&&S.hide&&S.hide()});setTimeout(checkUpdate,4000);setInterval(checkUpdate,21600000)}
 if(document.readyState==="complete")boot();else window.addEventListener("load",boot);
 })();
