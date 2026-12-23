@@ -47,29 +47,26 @@ jobs:
         run: |
           pip install pillow
           cd app
+          mkdir -p assets
+          curl -fsSL "https://msu2001.com/app/icon.png" -o site-icon.png
           cat > icons.py <<'PY'
-          from PIL import Image,ImageDraw
-          import os
-          os.makedirs('assets',exist_ok=True)
-          def grad(w,h,c1,c2):
-              im=Image.new('RGB',(w,h));px=im.load()
-              for y in range(h):
-                  for x in range(w):
-                      t=(x+y)/(w+h);px[x,y]=tuple(int(c1[i]+(c2[i]-c1[i])*t) for i in range(3))
-              return im
-          def check(d,cx,cy,s,col):
-              pts=[(cx-0.30*s,cy+0.02*s),(cx-0.10*s,cy+0.24*s),(cx+0.34*s,cy-0.24*s)]
-              d.line(pts,fill=col,width=int(0.12*s),joint='curve')
-              for p in (pts[0],pts[2]):d.ellipse((p[0]-0.06*s,p[1]-0.06*s,p[0]+0.06*s,p[1]+0.06*s),fill=col)
+          from PIL import Image
+          src=Image.open('site-icon.png').convert('RGBA')
           S=1024
-          bg=grad(S,S,(11,42,28),(6,19,12));bg.save('assets/icon-background.png')
-          fg=Image.new('RGBA',(S,S),(0,0,0,0));d=ImageDraw.Draw(fg)
-          r=int(S*0.22);box=(int(S*.27),int(S*.27),int(S*.73),int(S*.73))
-          tile=grad(box[2]-box[0],box[3]-box[1],(232,199,122),(61,220,151)).convert('RGBA')
-          m=Image.new('L',tile.size,0);ImageDraw.Draw(m).rounded_rectangle((0,0,tile.size[0],tile.size[1]),radius=int(S*.11),fill=255)
-          fg.paste(tile,box[:2],m);check(d,S/2,S/2,S*.46,(11,42,28));fg.save('assets/icon-foreground.png')
-          ic=bg.convert('RGBA');ic.alpha_composite(fg);ic.save('assets/icon-only.png')
-          W=2732;sp=grad(W,W,(11,42,28),(6,19,12)).convert('RGBA');L=Image.open('assets/icon-foreground.png').resize((760,760));sp.alpha_composite(L,((W-760)//2,(W-760)//2));sp.save('assets/splash.png');sp.save('assets/splash-dark.png')
+          full=src.resize((S,S),Image.LANCZOS)
+          bgc=src.getpixel((src.width//2,int(src.height*0.06)))[:3]
+          Image.new('RGB',(S,S),bgc).save('assets/icon-background.png')
+          fg=Image.new('RGBA',(S,S),(0,0,0,0))
+          sz=int(S*0.66)
+          fg.paste(src.resize((sz,sz),Image.LANCZOS),((S-sz)//2,(S-sz)//2))
+          fg.save('assets/icon-foreground.png')
+          full.save('assets/icon-only.png')
+          W=2732
+          sp=Image.new('RGBA',(W,W),bgc+(255,))
+          L=src.resize((720,720),Image.LANCZOS)
+          sp.alpha_composite(L,((W-720)//2,(W-720)//2))
+          sp.save('assets/splash.png');sp.save('assets/splash-dark.png')
+          print('bg',bgc)
           PY
           python3 icons.py
           npx @capacitor/assets generate --android --iconBackgroundColor '#0b2a1c' --splashBackgroundColor '#0b2a1c'
